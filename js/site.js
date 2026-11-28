@@ -10,7 +10,8 @@
      time zone and phone/computer. No cookies, no IDs, no IP addresses, never the images. */
   var LOCAL = /^(localhost|127\.)/.test(location.hostname);
   function send(name) {
-    if (!C.stats || LOCAL) return;
+    // inside the Android app nothing is sent (Google Play: the app collects no data)
+    if (!C.stats || LOCAL || APP) return;
     try {
       var tz = "";
       try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
@@ -23,7 +24,7 @@
         "&r=" + encodeURIComponent(ref) +
         "&l=" + encodeURIComponent((navigator.language || "").slice(0, 10)) +
         "&z=" + encodeURIComponent(tz) +
-        "&d=" + (APP ? "app" : /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop");
+        "&d=" + (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "desktop");
       var url = C.stats + (C.stats.indexOf("?") < 0 ? "?" : "&") + q;
       if (!(navigator.sendBeacon && navigator.sendBeacon(url))) {
         fetch(url, { method: "POST", mode: "no-cors", keepalive: true }).catch(function () {});

@@ -664,7 +664,8 @@ await step("App Android: sin donaciones, se puede instalar y las descargas se gu
     viewport: { width: WIDTH, height: 780 }, isMobile: true, hasTouch: true,
     userAgent: "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 LampyvaApp/1",
   });
-  await c.route("https://script.google.com/**", (r) => r.fulfill({ body: "ok" }));
+  let statsSent = 0;
+  await c.route("https://script.google.com/**", (r) => { statsSent++; return r.fulfill({ body: "ok" }); });
   // a stand-in for the app's Java bridge: records what the page asks it to save
   await c.addInitScript(() => {
     const files = {}; let n = 0; window.__saved = [];
@@ -692,9 +693,10 @@ await step("App Android: sin donaciones, se puede instalar y las descargas se gu
   await pg.goto(BASE + "privacy.html", { waitUntil: "load" });
   if (await shown(pg)) throw new Error("en la app se ve Donar en la política de privacidad");
   await c.close();
+  if (statsSent) throw new Error(`la app envió ${statsSent} estadísticas (en Google Play declaramos que no recoge datos)`);
   // a normal visitor still sees the donations
   if (!(await shown(page))) throw new Error("en la web ya no se ven las donaciones");
-  return `${saved.map((f) => f.name + " (" + Math.round(f.size / 1024) + " KB)").join(", ")} guardados; donaciones ocultas solo en la app`;
+  return `${saved.map((f) => f.name + " (" + Math.round(f.size / 1024) + " KB)").join(", ")} guardados; donaciones ocultas y sin estadísticas en la app`;
 });
 
 await step("Idiomas: servicio de traducción en línea", async () => {
