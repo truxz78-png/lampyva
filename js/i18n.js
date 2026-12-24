@@ -32,7 +32,7 @@
   function loadDict(code) {
     dict = {}; pats = [];
     if (code === "en") return Promise.resolve();
-    var done = fetch("lang/" + code + ".json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    var done = fetch("lang/" + code + ".json?v=" + ((document.querySelector('meta[name="lampyva-version"]') || {}).content || "")).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
       if (lang !== code) return;
       dict = d.strings || {};
       pats = Object.keys(d.patterns || {}).map(function (k) {
@@ -40,9 +40,13 @@
         var rx = k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\d)\}/g, function (m, n) { names.push(n); return "(.+?)"; });
         return { rx: new RegExp("^" + rx + "$"), names: names, out: d.patterns[k] };
       });
+      // slow connection: the file arrived after the 4 s wait and some texts were already
+      // machine-translated → put the reviewed translations on the whole page now
+      if (late) { walk(document.body, true); translate(titleEn).then(function (t) { if (t && lang === code) document.title = t; }); }
     }).catch(function () { /* no reviewed file: automatic translation only */ });
     // never wait more than 4 s for the file
-    return Promise.race([done, new Promise(function (r) { setTimeout(r, 4000); })]);
+    var late = false;
+    return Promise.race([done, new Promise(function (r) { setTimeout(function () { late = true; r(); }, 4000); })]);
   }
   function reviewed(text) {
     if (dict[text] !== undefined) return dict[text];

@@ -3,7 +3,7 @@
 // The video is our own file (video/ folder, no YouTube, no trackers) and is only
 // downloaded when someone taps the button, so the page stays fast.
 (function () {
-  var SRC = "video/lampyva-promo.mp4?v=41", POSTER = "video/lampyva-promo.jpg?v=41";
+  var SRC = "video/lampyva-promo.mp4?v=42", POSTER = "video/lampyva-promo.jpg?v=42";
   var modal = document.getElementById("vmodal"), player = document.getElementById("vplayer");
   if (!modal || !player) return;
   var last = null;

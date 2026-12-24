@@ -484,6 +484,21 @@ await step("Idiomas: visitante en español (traducción revisada, nombres de arc
   return "traducción revisada, no toca archivos ni marcas, vuelve a inglés";
 });
 
+await step("Idiomas: con internet lento la traducción revisada reemplaza a la automática", async () => {
+  const c = await gpuBrowser.newContext({ viewport: { width: WIDTH, height: 780 } });
+  await c.addInitScript(() => { try { localStorage.setItem("lampyva-lang", "es"); } catch (e) {} });
+  await c.route("https://script.google.com/**", (r) => r.fulfill({ body: "ok" }));
+  await c.route("https://translate.googleapis.com/**", (r) => { const q = new URL(r.request().url()).searchParams.get("q"); r.fulfill({ contentType: "application/json", body: JSON.stringify([[["MT " + q, q]]]) }); });
+  await c.route("**/lang/es.json*", async (r) => { await new Promise((s) => setTimeout(s, 6500)); r.continue(); });
+  const pg = await c.newPage();
+  await pg.goto(BASE, { waitUntil: "load" });
+  await pg.waitForFunction(() => document.querySelector(".hero h1").textContent.includes("Dale a tus imágenes"), null, { timeout: 20000 }).catch(() => {});
+  const h1 = await pg.textContent(".hero h1"), mt = await pg.evaluate(() => (document.body.innerText.match(/\bMT /g) || []).length);
+  await c.close();
+  if (!h1.includes("Dale a tus imágenes") || mt) throw new Error(`quedó la traducción automática: "${h1.trim()}" (${mt} textos)`);
+  return "el archivo llegó a los 6,5 s y la página quedó con la traducción revisada";
+});
+
 await step("Idiomas: los 24 idiomas tienen traducción revisada completa y se ven bien", async () => {
   const LANGS = ["es", "pt", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "bn", "id", "vi", "th", "tl", "zh-CN", "zh-TW", "ja", "ko", "he", "fa", "sw"];
   const bad = [];
