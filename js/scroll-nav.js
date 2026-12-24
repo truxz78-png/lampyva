@@ -27,7 +27,7 @@
       var want = Math.min(topOf(el), document.documentElement.scrollHeight - window.innerHeight);
       if (Math.abs(window.scrollY - want) > 3) window.scrollTo({ top: want, behavior: "instant" });
     };
-    setTimeout(fix, 900); setTimeout(fix, 1600);
+    setTimeout(fix, 900); setTimeout(fix, 1600); setTimeout(fix, 2400);
   }
   // stop the correction if the visitor starts scrolling by hand
   ["touchstart", "wheel"].forEach(function (ev) { window.addEventListener(ev, function () { trip++; }, { passive: true }); });

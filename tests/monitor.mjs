@@ -589,9 +589,12 @@ async function navCheck(L) {
     let prev = await pg.evaluate(() => scrollY);
     for (let k = 0; k < 4; k++) {
       await tap(".sn-down"); await pg.waitForTimeout(1600);
+      // slow computers (GitHub): give the smooth trip up to 2 more seconds to finish
+      const atTitle = () => pg.evaluate(() => [...document.querySelectorAll("main > section")].some((s) => { const t = s.getBoundingClientRect().top; return t > 40 && t < 130; }));
+      for (let w = 0; w < 8 && !(await atTitle()); w++) await pg.waitForTimeout(250);
       const y = await pg.evaluate(() => scrollY);
       if (y <= prev) { bad.push(`↓ no bajó (paso ${k + 1})`); break; }
-      const ok = await pg.evaluate(() => [...document.querySelectorAll("main > section")].some((s) => { const t = s.getBoundingClientRect().top; return t > 40 && t < 130; }));
+      const ok = await atTitle();
       if (!ok) bad.push(`↓ paso ${k + 1}: no quedó en el título de una sección`);
       prev = y;
     }
@@ -664,15 +667,24 @@ await step("Video \"See how it works\": botón pequeño, abre encima y se cierra
     else await pg.keyboard.press("Escape");
     await pg.waitForSelector("#vmodal[hidden]", { state: "attached", timeout: 5000 });
   }
-  const ready = await pg.evaluate(() => new Promise((res) => {
-    const v = document.getElementById("vplayer");
-    if (v.readyState >= 1) return res(v.duration);
-    v.addEventListener("loadedmetadata", () => res(v.duration), { once: true });
-    v.load(); setTimeout(() => res(0), 15000);
-  }));
+  // the file must be a real MP4 with H.264 video (what phones play)
+  const head = (await r.body()).subarray(0, 4096).toString("latin1");
+  if (!head.includes("ftyp") || !(await r.body()).includes("avc1")) throw new Error("el archivo del video no es un MP4 H.264");
+  // the robot's Chromium has no H.264 decoder (phones and Chrome do): only play it if this browser can
+  const canPlay = await pg.evaluate(() => document.createElement("video").canPlayType('video/mp4; codecs="avc1.64001f, mp4a.40.2"'));
+  let dur = 0;
+  if (canPlay) {
+    dur = await pg.evaluate(() => new Promise((res) => {
+      const v = document.getElementById("vplayer");
+      if (v.readyState >= 1) return res(v.duration);
+      v.addEventListener("loadedmetadata", () => res(v.duration), { once: true });
+      v.addEventListener("error", () => res(-1), { once: true });
+      v.load(); setTimeout(() => res(0), 15000);
+    }));
+    if (!(dur > 20)) { await pg.close(); throw new Error("el video no se puede reproducir"); }
+  }
   await pg.close();
-  if (!(ready > 20)) throw new Error("el video no se puede reproducir");
-  return `${mb.toFixed(1)} MB, ${Math.round(ready)} s; se cierra con ✕, fondo y Escape`;
+  return `${mb.toFixed(1)} MB, MP4 H.264${canPlay ? ", " + Math.round(dur) + " s" : " (este navegador no reproduce H.264: solo se revisó el archivo)"}; se cierra con ✕, fondo y Escape`;
 });
 
 await step("Versión: el teléfono siempre usa la última versión publicada", async () => {
