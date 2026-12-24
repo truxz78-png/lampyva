@@ -25,11 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install browser
         run: |
@@ -63,7 +63,7 @@ jobs:
 
       - name: Open or update an alert (sends you an email)
         if: steps.check.outputs.result == 'fail'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const fs = require('fs');
@@ -81,7 +81,7 @@ jobs:
 
       - name: Close the alert when everything works again
         if: steps.check.outputs.result == 'ok'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const open = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: 'robot' });

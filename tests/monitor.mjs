@@ -631,6 +631,35 @@ await step("Ejemplos de antes y después + botón \"Probar con una imagen de eje
   return "6 imágenes cargan; convertir con un toque OK; impresión bajo demanda carga el ejemplo";
 });
 
+await step("Video \"See how it works\": botón pequeño, abre encima y se cierra con ✕, el fondo y Escape", async () => {
+  const pg = await ctx.newPage();
+  await pg.goto(BASE, { waitUntil: "load" });
+  const r = await ctx.request.get(BASE + "video/lampyva-promo.mp4");
+  if (r.status() !== 200) throw new Error("el video no carga (" + r.status() + ")");
+  const mb = (await r.body()).length / 1048576;
+  if (mb > 5) throw new Error(`el video pesa ${mb.toFixed(1)} MB (máximo 5)`);
+  if (await pg.evaluate(() => !!document.getElementById("vplayer").getAttribute("src"))) throw new Error("el video se descarga antes de tocar el botón");
+  const box = await pg.locator("[data-video]").boundingBox();
+  if (!box || box.height > 60) throw new Error("el botón del video no se ve o es demasiado grande");
+  for (const how of ["x", "fondo", "escape"]) {
+    await pg.click("[data-video]");
+    await pg.waitForSelector("#vmodal:not([hidden])", { timeout: 5000 });
+    if (how === "x") await pg.click("#vmodal .vclose");
+    else if (how === "fondo") await pg.mouse.click(5, 5);
+    else await pg.keyboard.press("Escape");
+    await pg.waitForSelector("#vmodal[hidden]", { state: "attached", timeout: 5000 });
+  }
+  const ready = await pg.evaluate(() => new Promise((res) => {
+    const v = document.getElementById("vplayer");
+    if (v.readyState >= 1) return res(v.duration);
+    v.addEventListener("loadedmetadata", () => res(v.duration), { once: true });
+    v.load(); setTimeout(() => res(0), 15000);
+  }));
+  await pg.close();
+  if (!(ready > 20)) throw new Error("el video no se puede reproducir");
+  return `${mb.toFixed(1)} MB, ${Math.round(ready)} s; se cierra con ✕, fondo y Escape`;
+});
+
 await step("Versión: el teléfono siempre usa la última versión publicada", async () => {
   const v = await page.evaluate(async () => {
     const meta = document.querySelector('meta[name="lampyva-version"]').content;
