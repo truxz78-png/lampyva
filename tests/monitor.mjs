@@ -499,6 +499,38 @@ await step("Idiomas: con internet lento la traducción revisada reemplaza a la a
   return "el archivo llegó a los 6,5 s y la página quedó con la traducción revisada";
 });
 
+await step("Idiomas sin Google: cada idioma abre con el idioma del teléfono y su diccionario revisado (captura por idioma)", async () => {
+  const LANGS = ["es", "pt", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "bn", "id", "vi", "th", "tl", "zh-CN", "zh-TW", "ja", "ko", "he", "fa", "sw"];
+  const RTL = ["ar", "he", "fa"];
+  const fs = await import("node:fs");
+  fs.mkdirSync("monitor-shots", { recursive: true });
+  const bad = [];
+  for (const L of LANGS) {
+    // the visitor's phone is set to that language; nothing saved; Google Translate completely blocked
+    const c = await gpuBrowser.newContext({ viewport: { width: WIDTH, height: 780 }, locale: L, isMobile: true, deviceScaleFactor: 1 });
+    await c.route("https://script.google.com/**", (r) => r.fulfill({ body: "ok" }));
+    let google = 0;
+    for (const host of ["https://translate.googleapis.com/**", "https://translate.google.com/**"]) await c.route(host, (r) => { google++; r.abort(); });
+    const dict = (await (await c.request.get(BASE + "lang/" + L + ".json")).json()).strings || {};
+    const pg = await c.newPage();
+    await pg.goto(BASE, { waitUntil: "load" });
+    const ready = await pg.waitForSelector(`html[data-i18n-ready="${L}"]`, { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    const got = await pg.evaluate(() => ({ h1: document.querySelector(".hero h1").textContent.replace(/\s+/g, " ").trim(), lang: document.documentElement.lang, dir: document.documentElement.dir }));
+    const want = `${dict["Give your images"]} ${dict["new light"]}`.replace(/\s+/g, " ").trim();
+    await pg.screenshot({ path: `monitor-shots/${L}.png` });
+    await c.close();
+    const why = [];
+    if (!ready) why.push("no avisó que terminó de traducir");
+    if (got.lang !== L) why.push(`no tomó el idioma del teléfono (${got.lang})`);
+    if (got.h1 !== want) why.push(`título "${got.h1}" en vez de "${want}"`);
+    if (got.dir !== (RTL.includes(L) ? "rtl" : "ltr")) why.push(`dirección ${got.dir}`);
+    if (google) why.push(`pidió ${google} textos a Google`);
+    if (why.length) bad.push(`${L}: ${why.join(", ")}`);
+  }
+  if (bad.length) throw new Error(bad.join(" | "));
+  return `${LANGS.length} idiomas con Google bloqueado: título revisado, idioma del teléfono, derecha a izquierda en árabe, hebreo y persa; capturas en "monitor-shots"`;
+});
+
 await step("Idiomas: los 24 idiomas tienen traducción revisada completa y se ven bien", async () => {
   const LANGS = ["es", "pt", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "bn", "id", "vi", "th", "tl", "zh-CN", "zh-TW", "ja", "ko", "he", "fa", "sw"];
   const bad = [];

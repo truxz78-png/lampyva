@@ -42,7 +42,7 @@
       });
       // slow connection: the file arrived after the 4 s wait and some texts were already
       // machine-translated → put the reviewed translations on the whole page now
-      if (late) { walk(document.body, true); translate(titleEn).then(function (t) { if (t && lang === code) document.title = t; }); }
+      if (late) { walk(document.body, true); translate(titleEn).then(function (t) { if (t && lang === code) document.title = t; }); markReady(code); }
     }).catch(function () { /* no reviewed file: automatic translation only */ });
     // never wait more than 4 s for the file
     var late = false;
@@ -174,9 +174,16 @@
     if (label) label.textContent = lang.split("-")[0].toUpperCase();
     var pick = document.getElementById("lang-pick");
     if (pick) pick.value = LANGS.some(function (l) { return l[0] === lang; }) ? lang : "en";
+    document.documentElement.removeAttribute("data-i18n-ready");
     walk(document.body, true);
+    markReady(lang);
     if (lang === "en") document.title = titleEn;
     else dictReady.then(function () { return translate(titleEn); }).then(function (t) { if (t) document.title = t; });
+  }
+
+  // signal for the robot and helpers: the page shows its reviewed translation (html data-i18n-ready="es")
+  function markReady(code) {
+    dictReady.then(function () { setTimeout(function () { if (lang === code) document.documentElement.setAttribute("data-i18n-ready", code); }, 0); });
   }
 
   function buildPicker() {

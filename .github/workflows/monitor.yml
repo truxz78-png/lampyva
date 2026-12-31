@@ -61,6 +61,15 @@ jobs:
           fi
           cat monitor-report.md >> $GITHUB_STEP_SUMMARY
 
+      - name: Save a screenshot of every language (Actions → this run → Artifacts)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lampyva-idiomas
+          path: monitor-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Open or update an alert (sends you an email)
         if: steps.check.outputs.result == 'fail'
         uses: actions/github-script@v8
