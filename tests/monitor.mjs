@@ -586,6 +586,12 @@ async function navCheck(L) {
     if ((await pg.evaluate(() => scrollY)) > 5) bad.push("↑ no volvió al inicio");
     // ↓ goes one section at a time, always down, each time to a section title
     await drag(-450); await pg.waitForTimeout(600); // past the main buttons: the arrows come back
+    // slow computers (GitHub): the swipe can stop short (arrows still hidden behind the main buttons)
+    // or keep gliding; swipe again until the arrows are active and wait until the page stands still
+    const arrowsOn = () => pg.evaluate(() => getComputedStyle(document.querySelector(".sn-down")).pointerEvents !== "none");
+    for (let k = 0; k < 4 && !(await arrowsOn()); k++) { await drag(-450); await pg.waitForTimeout(600); }
+    for (let k = 0, last = -1; k < 12; k++) { const y = await pg.evaluate(() => scrollY); if (y === last) break; last = y; await pg.waitForTimeout(250); }
+    if (!(await arrowsOn())) bad.push("las flechas ↑ ↓ no volvieron al bajar de los botones principales");
     let prev = await pg.evaluate(() => scrollY);
     for (let k = 0; k < 4; k++) {
       await tap(".sn-down"); await pg.waitForTimeout(1600);
