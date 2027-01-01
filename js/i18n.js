@@ -29,17 +29,24 @@
   var dict = {}, pats = [], dictReady = Promise.resolve();
 
   // reviewed translations: lang/<code>.json (same folder as the pages)
+  function useDict(d) {
+    dict = d.strings || {};
+    pats = Object.keys(d.patterns || {}).map(function (k) {
+      var names = [];
+      var rx = k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\d)\}/g, function (m, n) { names.push(n); return "(.+?)"; });
+      return { rx: new RegExp("^" + rx + "$"), names: names, out: d.patterns[k] };
+    });
+  }
   function loadDict(code) {
     dict = {}; pats = [];
     if (code === "en") return Promise.resolve();
+    // the dictionary already came with the page (js/lang-boot.js loaded js/lang/<code>.js before this file):
+    // no waiting, no file that arrives late
+    var pre = window.LAMPYVA_DICT;
+    if (pre && pre.code === code) { useDict(pre); return Promise.resolve(); }
     var done = fetch("lang/" + code + ".json?v=" + ((document.querySelector('meta[name="lampyva-version"]') || {}).content || "")).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
       if (lang !== code) return;
-      dict = d.strings || {};
-      pats = Object.keys(d.patterns || {}).map(function (k) {
-        var names = [];
-        var rx = k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\d)\}/g, function (m, n) { names.push(n); return "(.+?)"; });
-        return { rx: new RegExp("^" + rx + "$"), names: names, out: d.patterns[k] };
-      });
+      useDict(d);
       // slow connection: the file arrived after the 4 s wait and some texts were already
       // machine-translated → put the reviewed translations on the whole page now
       if (late) { walk(document.body, true); translate(titleEn).then(function (t) { if (t && lang === code) document.title = t; }); markReady(code); }

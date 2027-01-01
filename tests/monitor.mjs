@@ -118,7 +118,7 @@ const FILES = [
   "assets/samples/sample-enlarge.jpg", "assets/samples/sample-photo.jpg", "assets/samples/sample-design.jpg",
   "assets/showcase/enlarge-before.webp", "assets/showcase/enlarge-after.webp", "assets/showcase/bg-before.webp", "assets/showcase/bg-after.webp", "assets/showcase/pod-before.webp", "assets/showcase/pod-after.webp",
   "js/site.js", "js/converter.js", "js/upscale-ui.js", "js/upscaler.js", "js/bg-ui.js", "js/bgremover.js",
-  "js/formats.js", "js/encoders.js", "js/zip.js", "js/pod.js", "js/pod-ui.js", "js/pod-core.js", "js/pod-worker.js", "js/breathe.js", "js/promo.js", "sw.js", "js/compare-zoom.js", "js/i18n.js", "js/scroll-nav.js", "lang/es.json", "lang/ja.json", "lang/ar.json",
+  "js/formats.js", "js/encoders.js", "js/zip.js", "js/pod.js", "js/pod-ui.js", "js/pod-core.js", "js/pod-worker.js", "js/breathe.js", "js/promo.js", "sw.js", "js/compare-zoom.js", "js/i18n.js", "js/lang-boot.js", "js/lang/es.js", "js/scroll-nav.js", "lang/es.json", "lang/ja.json", "lang/ar.json",
   "vendor/qrcode.js", "vendor/UTIF.js", "vendor/heic2any.min.js",
   "models/models.json", "models/photo-x2.bin", "models/photo-x2-noise1.bin", "models/photo-x2-noise2.bin",
   "models/art-x2.bin", "models/art-x2-noise1.bin", "models/art-x2-noise2.bin",
@@ -489,7 +489,7 @@ await step("Idiomas: con internet lento la traducción revisada reemplaza a la a
   await c.addInitScript(() => { try { localStorage.setItem("lampyva-lang", "es"); } catch (e) {} });
   await c.route("https://script.google.com/**", (r) => r.fulfill({ body: "ok" }));
   await c.route("https://translate.googleapis.com/**", (r) => { const q = new URL(r.request().url()).searchParams.get("q"); r.fulfill({ contentType: "application/json", body: JSON.stringify([[["MT " + q, q]]]) }); });
-  await c.route("**/lang/es.json*", async (r) => { await new Promise((s) => setTimeout(s, 6500)); r.continue(); });
+  await c.route(/\/lang\/es\.(json|js)/, async (r) => { await new Promise((s) => setTimeout(s, 6500)); r.continue(); });
   const pg = await c.newPage();
   await pg.goto(BASE, { waitUntil: "load" });
   await pg.waitForFunction(() => document.querySelector(".hero h1").textContent.includes("Dale a tus imágenes"), null, { timeout: 20000 }).catch(() => {});
@@ -497,6 +497,22 @@ await step("Idiomas: con internet lento la traducción revisada reemplaza a la a
   await c.close();
   if (!h1.includes("Dale a tus imágenes") || mt) throw new Error(`quedó la traducción automática: "${h1.trim()}" (${mt} textos)`);
   return "el archivo llegó a los 6,5 s y la página quedó con la traducción revisada";
+});
+
+await step("Idiomas: diccionarios de la página (js/lang) iguales a los revisados (lang/)", async () => {
+  const LANGS = ["es", "pt", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "bn", "id", "vi", "th", "tl", "zh-CN", "zh-TW", "ja", "ko", "he", "fa", "sw"];
+  const bad = [];
+  for (const L of LANGS) {
+    const j = await (await ctx.request.get(BASE + "lang/" + L + ".json")).json();
+    const raw = await (await ctx.request.get(BASE + "js/lang/" + L + ".js")).text();
+    let d = null;
+    try { d = JSON.parse(raw.replace(/^window\.LAMPYVA_DICT=/, "").replace(/;\s*$/, "")); } catch (e) {}
+    if (!d || d.code !== L) { bad.push(`${L}: js/lang/${L}.js dañado`); continue; }
+    if (JSON.stringify(d.strings) !== JSON.stringify(j.strings || {}) || JSON.stringify(d.patterns) !== JSON.stringify(j.patterns || {}))
+      bad.push(`${L}: no está al día (correr python3 tools/build-lang.py)`);
+  }
+  if (bad.length) throw new Error(bad.join(" | "));
+  return `${LANGS.length} idiomas al día`;
 });
 
 await step("Idiomas sin Google: cada idioma abre con el idioma del teléfono y su diccionario revisado (captura por idioma)", async () => {
@@ -513,7 +529,10 @@ await step("Idiomas sin Google: cada idioma abre con el idioma del teléfono y s
     for (const host of ["https://translate.googleapis.com/**", "https://translate.google.com/**"]) await c.route(host, (r) => { google++; r.abort(); });
     const dict = (await (await c.request.get(BASE + "lang/" + L + ".json")).json()).strings || {};
     const pg = await c.newPage();
+    let late = 0;
+    pg.on("request", (q) => { if (q.url().includes(`lang/${L}.json`)) late++; });
     await pg.goto(BASE, { waitUntil: "load" });
+    const inside = await pg.evaluate((l) => !!(window.LAMPYVA_DICT && window.LAMPYVA_DICT.code === l), L);
     const ready = await pg.waitForSelector(`html[data-i18n-ready="${L}"]`, { state: "attached", timeout: 15000 }).then(() => true, () => false);
     const got = await pg.evaluate(() => ({ h1: document.querySelector(".hero h1").textContent.replace(/\s+/g, " ").trim(), lang: document.documentElement.lang, dir: document.documentElement.dir }));
     const want = `${dict["Give your images"]} ${dict["new light"]}`.replace(/\s+/g, " ").trim();
@@ -525,10 +544,12 @@ await step("Idiomas sin Google: cada idioma abre con el idioma del teléfono y s
     if (got.h1 !== want) why.push(`título "${got.h1}" en vez de "${want}"`);
     if (got.dir !== (RTL.includes(L) ? "rtl" : "ltr")) why.push(`dirección ${got.dir}`);
     if (google) why.push(`pidió ${google} textos a Google`);
+    if (!inside) why.push("el diccionario no vino con la página");
+    if (late) why.push("tuvo que pedir aparte el archivo de idioma");
     if (why.length) bad.push(`${L}: ${why.join(", ")}`);
   }
   if (bad.length) throw new Error(bad.join(" | "));
-  return `${LANGS.length} idiomas con Google bloqueado: título revisado, idioma del teléfono, derecha a izquierda en árabe, hebreo y persa; capturas en "monitor-shots"`;
+  return `${LANGS.length} idiomas con Google bloqueado: diccionario dentro de la página, título revisado, idioma del teléfono, derecha a izquierda en árabe, hebreo y persa; capturas en "monitor-shots"`;
 });
 
 await step("Idiomas: los 24 idiomas tienen traducción revisada completa y se ven bien", async () => {
