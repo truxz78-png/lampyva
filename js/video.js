@@ -3,7 +3,7 @@
 // The video is our own file (video/ folder, no YouTube, no trackers) and is only
 // downloaded when someone taps the button, so the page stays fast.
 (function () {
-  var SRC = "video/lampyva-promo.mp4?v=45", POSTER = "video/lampyva-promo.jpg?v=45";
+  var SRC = "video/lampyva-promo.mp4?v=46", POSTER = "video/lampyva-promo.jpg?v=46";
   var modal = document.getElementById("vmodal"), player = document.getElementById("vplayer");
   if (!modal || !player) return;
   var last = null;
@@ -34,4 +34,10 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
   player.addEventListener("ended", close);
   window.lampyvaCloseVideo = close;
+  // phone back button in the Android app: close the video first (true = handled)
+  var prevBack = window.lampyvaBack;
+  window.lampyvaBack = function () {
+    if (!modal.hidden) { close(); return true; }
+    return prevBack ? prevBack() : false;
+  };
 })();

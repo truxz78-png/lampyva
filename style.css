@@ -355,3 +355,11 @@ input[type=color]{width:100%;min-width:0;height:46px;border:1px solid var(--line
 .vbox video{display:block;width:100%;height:100%;border-radius:18px;background:#000;box-shadow:0 12px 48px rgba(0,0,0,.6)}
 .vclose{position:absolute;top:-14px;right:-14px;z-index:1;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#14143a;color:var(--text);font-size:1.1rem;cursor:pointer}
 body.v-open{overflow:hidden}
+/* tips inside the Android app (Google Play) */
+button.don-way{width:100%;border:0;font:inherit;text-align:left}
+button.don-way:disabled{opacity:.6;cursor:wait}
+button.don-way[hidden]{display:none}
+.tip-price{font-weight:700;opacity:1!important}
+.tip-msg{margin:18px auto 0!important;font-weight:600;color:var(--glow)!important}
+.tip-msg.err{color:#ffd9a0!important}
+.tip-note{font-size:.85rem;max-width:520px;margin-top:18px!important}

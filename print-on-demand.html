@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://translate.googleapis.com https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="lampyva-version" content="45">
+<meta name="lampyva-version" content="46">
 <meta name="mitgo-verification" content="5053d68d-bd86-486e-8d29-583a58ce812b" />
 <meta name="google" content="notranslate">
 <title>Print-on-Demand Image Prep — 5000×6000 PNG, 300 DPI | Lampyva</title>
@@ -22,19 +22,20 @@
 <meta property="og:image" content="https://truxz78-png.github.io/lampyva/assets/share.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=45">
-<script src="js/lang-boot.js?v=45"></script>
-<script src="config.js?v=45" defer></script>
-<script src="vendor/qrcode.js?v=45" defer></script>
-<script src="js/site.js?v=45" defer></script>
-<script src="js/i18n.js?v=45" defer></script>
-<script src="js/scroll-nav.js?v=45" defer></script>
-<script src="js/video.js?v=45" defer></script>
-<script type="module" src="js/converter.js?v=45"></script>
-<script type="module" src="js/upscale-ui.js?v=45"></script>
-<script type="module" src="js/bg-ui.js?v=45"></script>
-<script type="module" src="js/pod-ui.js?v=45"></script>
-<script type="module" src="js/compare-zoom.js?v=45"></script>
+<link rel="stylesheet" href="style.css?v=46">
+<script src="js/lang-boot.js?v=46"></script>
+<script src="config.js?v=46" defer></script>
+<script src="vendor/qrcode.js?v=46" defer></script>
+<script src="js/site.js?v=46" defer></script>
+<script src="js/i18n.js?v=46" defer></script>
+<script src="js/scroll-nav.js?v=46" defer></script>
+<script src="js/video.js?v=46" defer></script>
+<script src="js/tips.js?v=46" defer></script>
+<script type="module" src="js/converter.js?v=46"></script>
+<script type="module" src="js/upscale-ui.js?v=46"></script>
+<script type="module" src="js/bg-ui.js?v=46"></script>
+<script type="module" src="js/pod-ui.js?v=46"></script>
+<script type="module" src="js/compare-zoom.js?v=46"></script>
 </head>
 <body data-page="pod">
 
@@ -46,6 +47,7 @@
       <a class="hide-sm" href="#about">About</a>
       <label class="lang" translate="no" title="Language"><span aria-hidden="true">🌐 <b id="lang-code">EN</b></span><select id="lang-pick" aria-label="Language"></select></label>
       <a class="btn btn-donate btn-sm" href="#donate" data-track="click-donate-header">Donate</a>
+      <a class="btn btn-donate btn-sm" href="#tips" data-tips-link hidden>Support</a>
     </nav>
   </div>
 </header>
@@ -488,6 +490,22 @@
         <p id="don-crypto-soon" class="don-note">Crypto donations are coming soon.</p>
         <p id="don-crypto-warn" class="don-warn" hidden>⚠ Send only on the network shown for each coin. Coins sent on another network can be lost forever.</p>
         <div id="don-crypto" class="don-coins"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tips" hidden>
+    <div class="wrap">
+      <div class="donate-box">
+        <h2>Support Lampyva</h2>
+        <p>Lampyva is free and has no ads. If it helped you, you can leave a small tip to keep it online.</p>
+        <div class="don-ways">
+          <button type="button" class="don-way" data-tip="tip_small" hidden><span class="don-ico" aria-hidden="true">☕</span><span><b>Small tip</b><small class="tip-price" translate="no"></small></span></button>
+          <button type="button" class="don-way" data-tip="tip_medium" hidden><span class="don-ico" aria-hidden="true">💛</span><span><b>Medium tip</b><small class="tip-price" translate="no"></small></span></button>
+          <button type="button" class="don-way" data-tip="tip_large" hidden><span class="don-ico" aria-hidden="true">🌟</span><span><b>Big tip</b><small class="tip-price" translate="no"></small></span></button>
+        </div>
+        <p class="tip-msg" role="status" aria-live="polite" hidden></p>
+        <p class="don-note tip-note">Tips are voluntary. They do not unlock anything, and every tool stays free. Google Play processes the payment, and Lampyva never sees your card details.</p>
       </div>
     </div>
   </section>

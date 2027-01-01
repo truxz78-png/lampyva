@@ -24,6 +24,17 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import com.android.billingclient.api.BillingClient;
+import com.android.billingclient.api.BillingClientStateListener;
+import com.android.billingclient.api.BillingFlowParams;
+import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.ConsumeParams;
+import com.android.billingclient.api.PendingPurchasesParams;
+import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
+import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
+import org.json.JSONObject;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -35,6 +46,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,6 +70,12 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> fileCallback;
     private ActivityResultLauncher<Intent> picker;
     private final Map<String, Saving> saves = new ConcurrentHashMap<>();
+
+    // ---------- tips with Google Play Billing (consumable one-time products) ----------
+    static final String[] TIPS = {"tip_small", "tip_medium", "tip_large"};
+    private BillingClient billing;
+    private final Map<String, ProductDetails> tipDetails = new ConcurrentHashMap<>();
+    private volatile String tipPrices = "";
 
     static class Saving {
         final Uri uri;
@@ -99,12 +117,18 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (web != null && web.canGoBack()) web.goBack();
-                else moveTaskToBack(true);
+                if (web == null) { moveTaskToBack(true); return; }
+                // first let the page close what is open on top (the video); otherwise go back
+                web.evaluateJavascript("(function(){try{return !!(window.lampyvaBack&&window.lampyvaBack())}catch(e){return false}})()", v -> {
+                    if ("true".equals(v)) return;
+                    if (web != null && web.canGoBack()) web.goBack();
+                    else moveTaskToBack(true);
+                });
             }
         });
 
         createWebView();
+        startBilling();
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) web.loadUrl(HOME);
     }
 
@@ -126,7 +150,7 @@ public class MainActivity extends AppCompatActivity {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setSupportMultipleWindows(false);
         // lets the website know it runs inside the app (it hides donations here and saves files through the app)
-        s.setUserAgentString(s.getUserAgentString() + " LampyvaApp/1");
+        s.setUserAgentString(s.getUserAgentString() + " LampyvaApp/2");
 
         web.addJavascriptInterface(new Bridge(), "LampyvaAndroid");
         web.setDownloadListener((url, ua, cd, mime, len) -> {
@@ -194,6 +218,102 @@ public class MainActivity extends AppCompatActivity {
                 }
                 return true;
             }
+        });
+    }
+
+    private void startBilling() {
+        try {
+            billing = BillingClient.newBuilder(this)
+                    .setListener(this::onPurchases)
+                    .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                    .enableAutoServiceReconnection()
+                    .build();
+            billing.startConnection(new BillingClientStateListener() {
+                @Override
+                public void onBillingSetupFinished(BillingResult r) {
+                    if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) return;
+                    loadTips();
+                    finishOldTips();
+                }
+
+                @Override
+                public void onBillingServiceDisconnected() { }
+            });
+        } catch (Exception e) {
+            billing = null; // no Google Play on this phone: the page simply shows no tips
+        }
+    }
+
+    /** Prices in the visitor's currency, as Google Play shows them. */
+    private void loadTips() {
+        List<QueryProductDetailsParams.Product> list = new ArrayList<>();
+        for (String id : TIPS) {
+            list.add(QueryProductDetailsParams.Product.newBuilder()
+                    .setProductId(id).setProductType(BillingClient.ProductType.INAPP).build());
+        }
+        billing.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(list).build(), (r, result) -> {
+            if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || result == null) return;
+            JSONObject prices = new JSONObject();
+            for (ProductDetails d : result.getProductDetailsList()) {
+                ProductDetails.OneTimePurchaseOfferDetails o = d.getOneTimePurchaseOfferDetails();
+                if (o == null) continue;
+                tipDetails.put(d.getProductId(), d);
+                try { prices.put(d.getProductId(), o.getFormattedPrice()); } catch (Exception ignored) { }
+            }
+            if (prices.length() == 0) return;
+            tipPrices = prices.toString();
+            tellPage("window.lampyvaTipsReady&&window.lampyvaTipsReady()");
+        });
+    }
+
+    private void buyTip(String id) {
+        ProductDetails d = tipDetails.get(id);
+        if (billing == null || d == null) { tipResult("error"); return; }
+        BillingFlowParams.ProductDetailsParams p = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).build();
+        BillingResult r = billing.launchBillingFlow(this,
+                BillingFlowParams.newBuilder().setProductDetailsParamsList(Collections.singletonList(p)).build());
+        if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) tipResult("error");
+    }
+
+    private void onPurchases(BillingResult r, List<Purchase> purchases) {
+        int code = r.getResponseCode();
+        if (code == BillingClient.BillingResponseCode.OK && purchases != null) {
+            for (Purchase p : purchases) finishTip(p, true);
+        } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
+            tipResult("cancel");
+        } else {
+            tipResult("error");
+        }
+    }
+
+    /** A tip is "consumed" right away, so the same tip can be given again later. */
+    private void finishTip(Purchase p, boolean tell) {
+        if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+            if (tell) tipResult("pending");
+            return;
+        }
+        if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return;
+        billing.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(p.getPurchaseToken()).build(), (cr, token) -> {
+            if (tell) tipResult(cr.getResponseCode() == BillingClient.BillingResponseCode.OK ? "thanks" : "error");
+        });
+    }
+
+    /** Tips paid while the app was closed (for example a pending payment that finished later). */
+    private void finishOldTips() {
+        billing.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+                (r, list) -> {
+                    if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null) return;
+                    for (Purchase p : list) finishTip(p, false);
+                });
+    }
+
+    private void tipResult(String status) {
+        tellPage("window.lampyvaTipResult&&window.lampyvaTipResult('" + status + "')");
+    }
+
+    private void tellPage(String js) {
+        runOnUiThread(() -> {
+            if (web != null && isOurs(Uri.parse(currentUrl))) web.evaluateJavascript(js, null);
         });
     }
 
@@ -340,6 +460,18 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        /** {"tip_small":"US$0.99",...} once Google Play sent the prices, otherwise "". */
+        @JavascriptInterface
+        public String tipPrices() {
+            return trusted() ? tipPrices : "";
+        }
+
+        @JavascriptInterface
+        public void tip(String id) {
+            if (!trusted()) return;
+            runOnUiThread(() -> buyTip(id));
+        }
+
         @JavascriptInterface
         public void cancel(String id) {
             Saving s = saves.remove(id);
@@ -353,6 +485,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         for (String id : saves.keySet()) new Bridge().cancel(id);
         if (web != null) web.destroy();
+        if (billing != null) billing.endConnection();
         super.onDestroy();
     }
 }

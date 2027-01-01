@@ -118,7 +118,7 @@ const FILES = [
   "assets/samples/sample-enlarge.jpg", "assets/samples/sample-photo.jpg", "assets/samples/sample-design.jpg",
   "assets/showcase/enlarge-before.webp", "assets/showcase/enlarge-after.webp", "assets/showcase/bg-before.webp", "assets/showcase/bg-after.webp", "assets/showcase/pod-before.webp", "assets/showcase/pod-after.webp",
   "js/site.js", "js/converter.js", "js/upscale-ui.js", "js/upscaler.js", "js/bg-ui.js", "js/bgremover.js",
-  "js/formats.js", "js/encoders.js", "js/zip.js", "js/pod.js", "js/pod-ui.js", "js/pod-core.js", "js/pod-worker.js", "js/breathe.js", "js/promo.js", "sw.js", "js/compare-zoom.js", "js/i18n.js", "js/lang-boot.js", "js/lang/es.js", "js/scroll-nav.js", "lang/es.json", "lang/ja.json", "lang/ar.json",
+  "js/formats.js", "js/encoders.js", "js/zip.js", "js/pod.js", "js/pod-ui.js", "js/pod-core.js", "js/pod-worker.js", "js/breathe.js", "js/promo.js", "sw.js", "js/compare-zoom.js", "js/i18n.js", "js/lang-boot.js", "js/lang/es.js", "js/scroll-nav.js", "js/tips.js", "js/video.js", "lang/es.json", "lang/ja.json", "lang/ar.json",
   "vendor/qrcode.js", "vendor/UTIF.js", "vendor/heic2any.min.js",
   "models/models.json", "models/photo-x2.bin", "models/photo-x2-noise1.bin", "models/photo-x2-noise2.bin",
   "models/art-x2.bin", "models/art-x2-noise1.bin", "models/art-x2-noise2.bin",
@@ -812,6 +812,68 @@ await step("App Android: sin donaciones, se puede instalar y las descargas se gu
   // a normal visitor still sees the donations
   if (!(await shown(page))) throw new Error("en la web ya no se ven las donaciones");
   return `${saved.map((f) => f.name + " (" + Math.round(f.size / 1024) + " KB)").join(", ")} guardados; donaciones ocultas y sin estadísticas en la app`;
+});
+
+await step("Propinas con Google Play (app 1.1): solo en la app, precios de Google, gracias, y atrás cierra el video", async () => {
+  // on the website (normal visitor) nothing of the tips is shown
+  const web = await page.evaluate(() => [...document.querySelectorAll("#tips, [data-tips-link]")].filter((e) => !e.hidden && getComputedStyle(e).display !== "none").length);
+  if (web) throw new Error("en la web se ven las propinas");
+  const mk = async (ua, L) => {
+    const c = await gpuBrowser.newContext({ viewport: { width: WIDTH, height: 780 }, isMobile: true, hasTouch: true, userAgent: ua, locale: L });
+    await c.route("https://script.google.com/**", (r) => r.fulfill({ body: "ok" }));
+    await c.route("https://translate.googleapis.com/**", (r) => r.abort());
+    // a stand-in for the app's Java bridge with Google Play Billing
+    await c.addInitScript(() => {
+      window.__tips = [];
+      window.LampyvaAndroid = {
+        begin() { return ""; }, append() { return false; }, finish() { return false; }, cancel() {},
+        tipPrices() { return JSON.stringify({ tip_small: "US$0.99", tip_medium: "US$2.99", tip_large: "US$4.99" }); },
+        tip(id) { window.__tips.push(id); setTimeout(() => window.lampyvaTipResult(window.__next || "thanks"), 300); },
+      };
+    });
+    const pg = await c.newPage();
+    pg.on("pageerror", (e) => pageErrors.push(`propinas: ${e.message}`));
+    await pg.goto(BASE, { waitUntil: "load" });
+    return { c, pg };
+  };
+  const UA = "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 LampyvaApp/";
+  // the old app (1.0) has no Google Play Billing: no tips
+  { const { c, pg } = await mk(UA + "1", "en"); await pg.waitForTimeout(1500);
+    if (await pg.isVisible("#tips")) throw new Error("la app vieja (1.0) muestra propinas"); await c.close(); }
+  const { c, pg } = await mk(UA + "2", "es");
+  await pg.waitForSelector("#tips", { state: "visible", timeout: 10000 }).catch(() => { throw new Error("en la app 1.1 no salió la sección de propinas"); });
+  await pg.waitForSelector('html[data-i18n-ready="es"]', { state: "attached", timeout: 15000 });
+  const st = await pg.evaluate(() => ({
+    prices: [...document.querySelectorAll("#tips [data-tip]")].filter((b) => !b.hidden).map((b) => b.querySelector(".tip-price").textContent),
+    title: document.querySelector("#tips h2").textContent.trim(),
+    link: !document.querySelector("[data-tips-link]").hidden,
+    donate: [...document.querySelectorAll('#donate, a[href$="#donate"]')].filter((e) => getComputedStyle(e).display !== "none").length,
+  }));
+  if (st.prices.join(" ") !== "US$0.99 US$2.99 US$4.99") throw new Error(`precios: ${st.prices.join(", ")}`);
+  if (st.title !== "Apoya a Lampyva") throw new Error(`título "${st.title}" sin traducir`);
+  if (!st.link) throw new Error("falta el botón Apoyar de arriba");
+  if (st.donate) throw new Error("en la app se ven PayPal o cripto");
+  await noOverflow(pg, "propinas");
+  await pg.click('#tips [data-tip="tip_small"]');
+  await pg.waitForFunction(() => !document.querySelector("#tips .tip-msg").hidden, null, { timeout: 5000 });
+  const t1 = await pg.textContent("#tips .tip-msg");
+  if (!/Gracias por tu apoyo/.test(t1)) throw new Error(`mensaje "${t1}"`);
+  if (await pg.evaluate(() => document.querySelector('#tips [data-tip="tip_small"]').disabled)) throw new Error("los botones quedaron bloqueados");
+  await pg.evaluate(() => { window.__next = "cancel"; });
+  await pg.click('#tips [data-tip="tip_large"]');
+  await pg.waitForTimeout(600);
+  if (await pg.isVisible("#tips .tip-msg")) throw new Error("al cancelar quedó un mensaje");
+  if ((await pg.evaluate(() => window.__tips.join())) !== "tip_small,tip_large") throw new Error("la página pidió otra propina");
+  // back button of the phone: closes the video first, otherwise the app goes back as usual
+  if (await pg.evaluate(() => window.lampyvaBack())) throw new Error("atrás sin video abierto no debe hacer nada especial");
+  await pg.evaluate(() => document.querySelector("[data-video]").click());
+  await pg.waitForSelector("#vmodal", { state: "visible" });
+  if (!(await pg.evaluate(() => window.lampyvaBack()))) throw new Error("atrás no cerró el video");
+  if (await pg.isVisible("#vmodal")) throw new Error("el video sigue abierto");
+  await pg.goto(BASE + "terms.html", { waitUntil: "load" });
+  if (!(await pg.textContent("body")).includes("Google Play")) throw new Error("los términos no hablan de las propinas");
+  await c.close();
+  return "precios US$0.99 / 2.99 / 4.99, gracias en español, cancelar sin mensaje, atrás cierra el video";
 });
 
 await step("Idiomas: servicio de traducción en línea", async () => {
