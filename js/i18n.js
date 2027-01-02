@@ -29,8 +29,11 @@
   var dict = {}, pats = [], dictReady = Promise.resolve();
 
   // reviewed translations: lang/<code>.json (same folder as the pages)
+  var done = {};  // texts that already are a reviewed translation (never sent to Google again)
   function useDict(d) {
     dict = d.strings || {};
+    done = {};
+    Object.keys(dict).forEach(function (k) { done[dict[k]] = 1; });
     pats = Object.keys(d.patterns || {}).map(function (k) {
       var names = [];
       var rx = k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\d)\}/g, function (m, n) { names.push(n); return "(.+?)"; });
@@ -38,7 +41,7 @@
     });
   }
   function loadDict(code) {
-    dict = {}; pats = [];
+    dict = {}; pats = []; done = {};
     if (code === "en") return Promise.resolve();
     // the dictionary already came with the page (js/lang-boot.js loaded js/lang/<code>.js before this file):
     // no waiting, no file that arrives late
@@ -122,8 +125,9 @@
           if (!failed) {
             failed = true;
             if (window.lampyvaTrack) window.lampyvaTrack("fallback-translate");
+            // the button says "EN" only when the page really stays in English (no reviewed dictionary)
             var label = document.getElementById("lang-code");
-            if (label) label.textContent = "EN";
+            if (label && !Object.keys(dict).length) label.textContent = "EN";
           }
           job.resolve(null); // plan B: keep English
         }).then(function () { delete pending[job.text]; running--; pump(); });
@@ -145,6 +149,7 @@
     var en = original.get(node);
     var core = en.trim();
     if (!core || !/[A-Za-z]/.test(core) || BRANDS.indexOf(core.toLowerCase()) >= 0) return;
+    if (lang !== "en" && done[core]) return;         // already in the visitor's language
     if (lang === "en") {
       if (cur !== en) { applied.set(node, en); node.nodeValue = en; }
       return;

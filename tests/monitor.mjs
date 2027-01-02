@@ -858,6 +858,14 @@ await step("Propinas con Google Play (app 1.1): solo en la app, precios de Googl
   await pg.waitForFunction(() => !document.querySelector("#tips .tip-msg").hidden, null, { timeout: 5000 });
   const t1 = await pg.textContent("#tips .tip-msg");
   if (!/Gracias por tu apoyo/.test(t1)) throw new Error(`mensaje "${t1}"`);
+  await pg.waitForTimeout(800);
+  const code = (await pg.textContent("#lang-code")).trim();
+  if (code !== "ES") throw new Error(`después de pagar el botón de idioma dice "${code}" en vez de "ES"`);
+  // the "saved / could not save" notice is already translated: it must not switch the button to EN either
+  await pg.evaluate(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["x"])); a.download = "x.png"; document.body.appendChild(a); a.click(); });
+  await pg.waitForTimeout(1000);
+  const code2 = (await pg.textContent("#lang-code")).trim();
+  if (code2 !== "ES") throw new Error(`después del aviso de guardado el botón de idioma dice "${code2}"`);
   if (await pg.evaluate(() => document.querySelector('#tips [data-tip="tip_small"]').disabled)) throw new Error("los botones quedaron bloqueados");
   await pg.evaluate(() => { window.__next = "cancel"; });
   await pg.click('#tips [data-tip="tip_large"]');

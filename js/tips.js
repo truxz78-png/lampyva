@@ -8,7 +8,6 @@
   var A = window.LampyvaAndroid;
   if (!ENABLED || !/LampyvaApp\/([2-9]|\d\d)/.test(navigator.userAgent) || !A || typeof A.tipPrices !== "function") return;
 
-  var T = function (s) { return window.lampyvaT ? window.lampyvaT(s) : s; };
   var MSG = {
     thanks: "Thank you for your support!",
     pending: "Your payment is pending. Google Play will finish it soon.",
@@ -49,7 +48,9 @@
     var m = msgBox();
     if (!m) return;
     if (!MSG[status]) { m.hidden = true; return; }
-    m.textContent = T(MSG[status]);
+    // write the English text: the page's translator swaps it for the reviewed translation
+    // (writing it already translated made the translator send it to Google and show "EN")
+    m.textContent = MSG[status];
     m.classList.toggle("err", status === "error");
     m.hidden = false;
   };

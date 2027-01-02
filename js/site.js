@@ -241,7 +241,7 @@
      in pieces and the app saves it in the phone's Downloads folder. */
   function toast(text) {
     var t = document.getElementById("lv-toast");
-    if (!t) { t = document.createElement("div"); t.id = "lv-toast"; t.className = "lv-toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    if (!t) { t = document.createElement("div"); t.id = "lv-toast"; t.className = "lv-toast"; t.setAttribute("role", "status"); t.setAttribute("translate", "no"); /* its text is already translated (tr) */ document.body.appendChild(t); }
     t.textContent = text;
     t.classList.add("show");
     clearTimeout(t._h);
