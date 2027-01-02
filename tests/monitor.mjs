@@ -118,7 +118,7 @@ const FILES = [
   "assets/samples/sample-enlarge.jpg", "assets/samples/sample-photo.jpg", "assets/samples/sample-design.jpg",
   "assets/showcase/enlarge-before.webp", "assets/showcase/enlarge-after.webp", "assets/showcase/bg-before.webp", "assets/showcase/bg-after.webp", "assets/showcase/pod-before.webp", "assets/showcase/pod-after.webp",
   "js/site.js", "js/converter.js", "js/upscale-ui.js", "js/upscaler.js", "js/bg-ui.js", "js/bgremover.js",
-  "js/formats.js", "js/encoders.js", "js/zip.js", "js/pod.js", "js/pod-ui.js", "js/pod-core.js", "js/pod-worker.js", "js/breathe.js", "js/promo.js", "sw.js", "js/compare-zoom.js", "js/i18n.js", "js/lang-boot.js", "js/lang/es.js", "js/scroll-nav.js", "js/tips.js", "js/video.js", "lang/es.json", "lang/ja.json", "lang/ar.json",
+  "js/formats.js", "js/encoders.js", "js/zip.js", "js/pod.js", "js/pod-ui.js", "js/pod-core.js", "js/pod-worker.js", "js/breathe.js", "js/promo.js", "sw.js", "js/compare-zoom.js", "js/i18n.js", "js/lang-boot.js", "js/lang/es.js", "js/scroll-nav.js", "js/tips.js", "assets/ico/convert.webp", "assets/ico/upscale.webp", "assets/ico/remove-bg.webp", "assets/ico/pod.webp", "assets/ico/batch.webp", "assets/ico/language.webp", "assets/ico/tip-small.webp", "assets/ico/tip-medium.webp", "assets/ico/tip-large.webp", "js/video.js", "lang/es.json", "lang/ja.json", "lang/ar.json",
   "vendor/qrcode.js", "vendor/UTIF.js", "vendor/heic2any.min.js",
   "models/models.json", "models/photo-x2.bin", "models/photo-x2-noise1.bin", "models/photo-x2-noise2.bin",
   "models/art-x2.bin", "models/art-x2-noise1.bin", "models/art-x2-noise2.bin",

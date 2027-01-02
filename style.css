@@ -363,3 +363,7 @@ button.don-way[hidden]{display:none}
 .tip-msg{margin:18px auto 0!important;font-weight:600;color:var(--glow)!important}
 .tip-msg.err{color:#ffd9a0!important}
 .tip-note{font-size:.85rem;max-width:520px;margin-top:18px!important}
+
+/* real photo icons (assets/ico, ~2 KB each) */
+.card .ico img{display:block;width:72px;height:72px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.don-ico img{display:block;width:48px;height:48px;border-radius:10px}
